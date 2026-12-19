@@ -1,0 +1,3 @@
+<resources>
+    <string name="accessibility_service_description">Отслеживает выбранные приложения, чтобы применять установленные лимиты.</string>
+</resources>

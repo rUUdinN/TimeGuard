@@ -19,6 +19,8 @@ class MainActivity : Activity() {
     private val purple = Color.rgb(166,119,255)
     private val muted = Color.rgb(169,164,196)
     private val white = Color.rgb(248,246,255)
+    private val appFont = Typeface.create("sans-serif-rounded", Typeface.NORMAL)
+    private val appFontMedium = Typeface.create("sans-serif-rounded", Typeface.BOLD)
     private var tab = 0
     private var period = 7
     private lateinit var body: LinearLayout
@@ -27,25 +29,28 @@ class MainActivity : Activity() {
     override fun onResume() { super.onResume(); if (::body.isInitialized) render() }
     private fun dp(v:Int)=(v*resources.displayMetrics.density).toInt()
     private fun shape(c:Int,r:Int=20,stroke:Int=0)=GradientDrawable().apply { setColor(c); cornerRadius=dp(r).toFloat(); if(stroke!=0)setStroke(dp(1),stroke) }
-    private fun txt(s:String,z:Float,c:Int=white,b:Boolean=false)=TextView(this).apply { text=s;textSize=z;setTextColor(c);if(b)setTypeface(typeface,Typeface.BOLD);setPadding(0,dp(2),0,dp(2)) }
+    private fun txt(s:String,z:Float,c:Int=white,b:Boolean=false)=TextView(this).apply { text=s;textSize=z;setTextColor(c);typeface=if(b)appFontMedium else appFont;setPadding(0,dp(2),0,dp(2)); letterSpacing=0.005f }
     private fun card()=LinearLayout(this).apply { orientation=1;setPadding(dp(16),dp(15),dp(16),dp(15));background=shape(surface,22,Color.rgb(48,42,78)) }
-    private fun button(s:String,run:()->Unit)=TextView(this).apply { text=s;textSize=14f;gravity=Gravity.CENTER;setTextColor(white);setPadding(dp(12),dp(11),dp(12),dp(11));background=shape(Color.rgb(42,34,72),15,Color.rgb(83,62,132));setOnClickListener{run()} }
+    private fun button(s:String,run:()->Unit)=TextView(this).apply { text=s;textSize=14f;typeface=appFontMedium;gravity=Gravity.CENTER;setTextColor(white);setPadding(dp(12),dp(11),dp(12),dp(11));background=shape(Color.rgb(42,34,72),15,Color.rgb(83,62,132));setOnClickListener{run()} }
+    private fun iconButton(s:String,run:()->Unit)=TextView(this).apply { text=s;textSize=25f;typeface=Typeface.create("sans-serif",Typeface.NORMAL);gravity=Gravity.CENTER;setTextColor(white);background=shape(Color.rgb(42,34,72),18,Color.rgb(83,62,132));setOnClickListener{run()} }
     private fun gap(h:Int)=View(this).apply{layoutParams=LinearLayout.LayoutParams(1,dp(h))}
     private fun add(p:LinearLayout,s:String,z:Float,c:Int=white,b:Boolean=false){p.addView(txt(s,z,c,b))}
     private fun render(){
-        val root=LinearLayout(this).apply{orientation=1;setPadding(dp(18),dp(14),dp(18),dp(8));setBackgroundColor(bg)}
+        val root=LinearLayout(this).apply{orientation=1;setPadding(dp(18),dp(22),dp(18),dp(8));setBackgroundColor(bg)}
         val head=LinearLayout(this).apply{gravity=Gravity.CENTER_VERTICAL}
         val title=LinearLayout(this).apply{orientation=1}
-        title.addView(txt("TimeGuard",29f,white,true));title.addView(txt("Контроль времени. Больше фокуса.",13f,muted))
-        head.addView(title,LinearLayout.LayoutParams(0,-2,1f));head.addView(button("⚙"){tab=2;render()});root.addView(head);root.addView(gap(15))
+        title.setPadding(0,dp(5),0,0);title.addView(txt("TimeGuard",31f,white,true));title.addView(txt("КОНТРОЛЬ ВРЕМЕНИ  ·  БОЛЬШЕ ФОКУСА",10f,muted,true))
+        head.addView(title,LinearLayout.LayoutParams(0,-2,1f));head.addView(iconButton("⚙"){tab=2;render()},LinearLayout.LayoutParams(dp(54),dp(54)));root.addView(head);root.addView(gap(19))
         val scroll=ScrollView(this).apply{clipToPadding=false}
         body=LinearLayout(this).apply{orientation=1;setPadding(0,0,0,dp(12))}
         scroll.addView(body);root.addView(scroll,LinearLayout.LayoutParams(-1,0,1f))
         when(tab){0->home();1->stats();else->settings()}
         val nav=LinearLayout(this).apply{gravity=Gravity.CENTER;setPadding(dp(4),dp(6),dp(4),dp(6));background=shape(Color.rgb(20,19,36),23,Color.rgb(43,38,68))}
-        listOf("⌂\nГлавная","▥\nСтатистика","⚙\nНастройки").forEachIndexed{i,n->
-            val v=TextView(this).apply{text=n;gravity=Gravity.CENTER;textSize=13f;setTextColor(if(tab==i)purple else muted);setPadding(dp(4),dp(8),dp(4),dp(8));if(tab==i)background=shape(Color.rgb(43,34,72),17,Color.rgb(90,62,145));setOnClickListener{tab=i;render()}}
-            nav.addView(v,LinearLayout.LayoutParams(0,-2,1f))
+        listOf("⌂" to "Главная","▥" to "Статистика","⚙" to "Настройки").forEachIndexed{i,pair->
+            val item=LinearLayout(this).apply{orientation=1;gravity=Gravity.CENTER;setPadding(dp(4),dp(5),dp(4),dp(5));if(tab==i)background=shape(Color.rgb(43,34,72),17,Color.rgb(90,62,145));setOnClickListener{tab=i;render()}}
+            item.addView(TextView(this).apply{text=pair.first;gravity=Gravity.CENTER;textSize=23f;typeface=Typeface.create("sans-serif",Typeface.NORMAL);setTextColor(if(tab==i)purple else muted)})
+            item.addView(TextView(this).apply{text=pair.second;gravity=Gravity.CENTER;textSize=12f;typeface=appFontMedium;setTextColor(if(tab==i)purple else muted);setPadding(0,dp(1),0,0)})
+            nav.addView(item,LinearLayout.LayoutParams(0,-2,1f))
         }
         root.addView(nav);setContentView(root)
     }

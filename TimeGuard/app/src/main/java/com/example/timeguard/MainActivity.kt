@@ -3,84 +3,144 @@ package com.example.timeguard
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.Activity
 import android.content.Intent
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.provider.Settings
 import android.view.Gravity
 import android.view.View
 import android.view.accessibility.AccessibilityManager
 import android.widget.*
-import android.graphics.Color
 
 class MainActivity : Activity() {
-    private lateinit var list: LinearLayout
-    private val bg = Color.rgb(16,17,26)
-    private val card = Color.rgb(30,32,46)
-    private val purple = Color.rgb(139,124,255)
+    private val bg = Color.rgb(10,10,20)
+    private val surface = Color.rgb(24,23,43)
+    private val purple = Color.rgb(166,119,255)
+    private val muted = Color.rgb(169,164,196)
+    private val white = Color.rgb(248,246,255)
+    private var tab = 0
+    private var period = 7
+    private lateinit var body: LinearLayout
 
-    override fun onCreate(savedInstanceState: Bundle?) { super.onCreate(savedInstanceState); render() }
-    override fun onResume() { super.onResume(); if (::list.isInitialized) render() }
-
-    private fun text(s: String, size: Float, color: Int = Color.WHITE): TextView = TextView(this).apply {
-        text = s; textSize = size; setTextColor(color); setPadding(0, 4, 0, 4)
-    }
-    private fun button(s: String, action: () -> Unit) = Button(this).apply { text = s; setOnClickListener { action() } }
-
-    private fun render() {
-        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(22, 30, 22, 18); setBackgroundColor(bg) }
-        root.addView(text("TimeGuard", 30f, purple))
-        root.addView(text("Контролируй время в приложениях", 15f, Color.LTGRAY))
-        root.addView(Space(this), LinearLayout.LayoutParams(1, 16))
-        val enabled = isServiceEnabled()
-        root.addView(text(if (enabled) "● Защита включена" else "● Нужно включить службу", 15f, if (enabled) 0xFF75D6A0.toInt() else 0xFFFFC56B.toInt()))
-        root.addView(button("Открыть настройки доступности") { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) })
-        root.addView(text("Лимиты на сегодня", 20f).apply { setPadding(0, 18, 0, 8) })
-        val scroll = ScrollView(this)
-        list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        scroll.addView(list)
-        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
-        root.addView(button("＋ Добавить приложение") { chooseApp() })
-        setContentView(root)
-
-        val pm = packageManager
-        Store.packages(this).forEach { pkg ->
-            val label = try { pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString() } catch (_: Exception) { pkg }
-            val remaining = Store.remaining(this, pkg)
-            val row = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(14, 12, 14, 12); setBackgroundColor(card) }
-            row.addView(text(label, 18f))
-            row.addView(text("Осталось ${format(remaining)} из ${Store.limit(this, pkg)} мин", 14f, Color.LTGRAY))
-            val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-            actions.addView(button("Изменить") { editLimit(pkg, label) }, LinearLayout.LayoutParams(0, -2, 1f))
-            actions.addView(button("Убрать") { Store.setLimit(this@MainActivity, pkg, 0); render() }, LinearLayout.LayoutParams(0, -2, 1f))
-            row.addView(actions)
-            val lp = LinearLayout.LayoutParams(-1, -2); lp.bottomMargin = 10; list.addView(row, lp)
+    override fun onCreate(savedInstanceState: Bundle?) { super.onCreate(savedInstanceState); window.statusBarColor=bg; window.navigationBarColor=bg; render() }
+    override fun onResume() { super.onResume(); if (::body.isInitialized) render() }
+    private fun dp(v:Int)=(v*resources.displayMetrics.density).toInt()
+    private fun shape(c:Int,r:Int=20,stroke:Int=0)=GradientDrawable().apply { setColor(c); cornerRadius=dp(r).toFloat(); if(stroke!=0)setStroke(dp(1),stroke) }
+    private fun txt(s:String,z:Float,c:Int=white,b:Boolean=false)=TextView(this).apply { text=s;textSize=z;setTextColor(c);if(b)setTypeface(typeface,Typeface.BOLD);setPadding(0,dp(2),0,dp(2)) }
+    private fun card()=LinearLayout(this).apply { orientation=1;setPadding(dp(16),dp(15),dp(16),dp(15));background=shape(surface,22,Color.rgb(48,42,78)) }
+    private fun button(s:String,run:()->Unit)=TextView(this).apply { text=s;textSize=14f;gravity=Gravity.CENTER;setTextColor(white);setPadding(dp(12),dp(11),dp(12),dp(11));background=shape(Color.rgb(42,34,72),15,Color.rgb(83,62,132));setOnClickListener{run()} }
+    private fun gap(h:Int)=View(this).apply{layoutParams=LinearLayout.LayoutParams(1,dp(h))}
+    private fun add(p:LinearLayout,s:String,z:Float,c:Int=white,b:Boolean=false){p.addView(txt(s,z,c,b))}
+    private fun render(){
+        val root=LinearLayout(this).apply{orientation=1;setPadding(dp(18),dp(14),dp(18),dp(8));setBackgroundColor(bg)}
+        val head=LinearLayout(this).apply{gravity=Gravity.CENTER_VERTICAL}
+        val title=LinearLayout(this).apply{orientation=1}
+        title.addView(txt("TimeGuard",29f,white,true));title.addView(txt("Контроль времени. Больше фокуса.",13f,muted))
+        head.addView(title,LinearLayout.LayoutParams(0,-2,1f));head.addView(button("⚙"){tab=2;render()});root.addView(head);root.addView(gap(15))
+        val scroll=ScrollView(this).apply{clipToPadding=false}
+        body=LinearLayout(this).apply{orientation=1;setPadding(0,0,0,dp(12))}
+        scroll.addView(body);root.addView(scroll,LinearLayout.LayoutParams(-1,0,1f))
+        when(tab){0->home();1->stats();else->settings()}
+        val nav=LinearLayout(this).apply{gravity=Gravity.CENTER;setPadding(dp(4),dp(6),dp(4),dp(6));background=shape(Color.rgb(20,19,36),23,Color.rgb(43,38,68))}
+        listOf("⌂\nГлавная","▥\nСтатистика","⚙\nНастройки").forEachIndexed{i,n->
+            val v=TextView(this).apply{text=n;gravity=Gravity.CENTER;textSize=13f;setTextColor(if(tab==i)purple else muted);setPadding(dp(4),dp(8),dp(4),dp(8));if(tab==i)background=shape(Color.rgb(43,34,72),17,Color.rgb(90,62,145));setOnClickListener{tab=i;render()}}
+            nav.addView(v,LinearLayout.LayoutParams(0,-2,1f))
         }
-        if (Store.packages(this).isEmpty()) list.addView(text("Пока нет ограничений. Нажми «Добавить приложение».", 15f, Color.LTGRAY))
+        root.addView(nav);setContentView(root)
     }
-
-    private fun isServiceEnabled(): Boolean {
-        val am = getSystemService(ACCESSIBILITY_SERVICE) as AccessibilityManager
-        return am.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK).any { it.resolveInfo.serviceInfo.packageName == packageName }
+    private fun home(){
+        val hero=card().apply{background=GradientDrawable(GradientDrawable.Orientation.TL_BR,intArrayOf(Color.rgb(65,42,122),Color.rgb(29,23,58),Color.rgb(37,28,70))).apply{cornerRadius=dp(24).toFloat();setStroke(dp(1),Color.rgb(112,78,177))}}
+        add(hero,"СЕГОДНЯ",12f,purple,true);hero.addView(gap(5));add(hero,fmt(Store.totalToday(this)),31f,white,true);add(hero,"Время в приложениях с лимитами",14f,muted);hero.addView(gap(9))
+        val enabled=serviceEnabled();add(hero,if(enabled)"● Защита включена" else "● Нужно включить службу доступности",14f,if(enabled)Color.rgb(111,222,164) else Color.rgb(255,190,93),true)
+        body.addView(hero);body.addView(gap(17))
+        section("Твои приложения","＋ Добавить"){chooseApp()}
+        val pkgs=Store.packages(this).toList().sortedBy{appName(it).lowercase()}
+        if(pkgs.isEmpty()){val e=card();add(e,"Пока нет ограничений",18f,white,true);add(e,"Добавь приложение и установи дневной лимит времени.",14f,muted);body.addView(e)}
+        else pkgs.forEach{appCard(it)}
+        body.addView(gap(15))
+        val soon=card().apply{background=shape(Color.rgb(39,29,75),20,Color.rgb(100,72,158))}
+        add(soon,"✦  СКОРО",12f,purple,true);add(soon,"Ещё больше возможностей",18f,white,true);add(soon,"Подробная история, сравнение периодов и новые инструменты контроля.",13f,muted);body.addView(soon)
     }
-    private fun chooseApp() {
-        val apps = packageManager.getInstalledApplications(0).filter { it.packageName != packageName && packageManager.getLaunchIntentForPackage(it.packageName) != null }.sortedBy { packageManager.getApplicationLabel(it).toString().lowercase() }
-        val labels = apps.map { packageManager.getApplicationLabel(it).toString() }.toTypedArray()
-        AlertDialogBuilder.show(this, "Выбери приложение", labels) { which -> editLimit(apps[which].packageName, labels[which]) }
+    private fun section(t:String,link:String,run:()->Unit){val r=LinearLayout(this).apply{gravity=Gravity.CENTER_VERTICAL};r.addView(txt(t,20f,white,true),LinearLayout.LayoutParams(0,-2,1f));r.addView(button(link,run));body.addView(r);body.addView(gap(8))}
+    private fun appName(pkg:String)=try{packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg,0)).toString()}catch(_:Exception){pkg}
+    private fun appCard(pkg:String){
+        val name=appName(pkg);val used=Store.used(this,pkg);val limit=Store.limit(this,pkg);val left=Store.remaining(this,pkg)
+        val c=card();val row=LinearLayout(this).apply{gravity=Gravity.CENTER_VERTICAL}
+        try{val im=ImageView(this).apply{setImageDrawable(packageManager.getApplicationIcon(pkg));scaleType=ImageView.ScaleType.FIT_CENTER};row.addView(im,LinearLayout.LayoutParams(dp(42),dp(42)))}catch(_:Exception){}
+        val names=LinearLayout(this).apply{orientation=1;setPadding(dp(12),0,0,0)}
+        names.addView(txt(name,17f,white,true));names.addView(txt("Использовано ${fmt(used)} из ${limit} мин",12f,muted))
+        row.addView(names,LinearLayout.LayoutParams(0,-2,1f));row.addView(txt(fmt(left),13f,purple,true));c.addView(row);c.addView(gap(9))
+        val pb=ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal).apply{max=(limit*60000).coerceAtLeast(1);progress=used.coerceAtMost(max.toLong()).toInt();progressTintList=android.content.res.ColorStateList.valueOf(purple);progressBackgroundTintList=android.content.res.ColorStateList.valueOf(Color.rgb(55,48,79))}
+        c.addView(pb,LinearLayout.LayoutParams(-1,dp(6)));c.addView(gap(8))
+        val actions=LinearLayout(this).apply{gravity=Gravity.CENTER_VERTICAL}
+        actions.addView(button("Изменить лимит"){editLimit(pkg,name)},LinearLayout.LayoutParams(0,-2,1f))
+        actions.addView(button("Убрать"){removeLimit(pkg,name)},LinearLayout.LayoutParams(0,-2,1f))
+        c.addView(actions);val lp=LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(10);body.addView(c,lp)
     }
-    private fun editLimit(pkg: String, label: String) {
-        val input = EditText(this).apply { inputType = 2; hint = "Например, 30"; setText(if (Store.limit(this@MainActivity, pkg) > 0) Store.limit(this@MainActivity, pkg).toString() else "30") }
-        android.app.AlertDialog.Builder(this).setTitle("Лимит: $label")
-            .setMessage("Сколько минут в день можно использовать приложение?")
-            .setView(input).setPositiveButton("Сохранить") { _, _ ->
-                val n = input.text.toString().toIntOrNull() ?: 0
-                if (n in 1..1440) Store.setLimit(this, pkg, n) else Toast.makeText(this, "Введи число от 1 до 1440", Toast.LENGTH_SHORT).show()
-                render()
-            }.setNegativeButton("Отмена", null).show()
+    private fun removeLimit(pkg:String,name:String){
+        if(!Store.confirmRemove(this)){Store.setLimit(this,pkg,0);render();return}
+        android.app.AlertDialog.Builder(this).setTitle("Удалить ограничение?").setMessage("Таймер для приложения «$name» будет удалён.")
+            .setNegativeButton("Отмена",null).setPositiveButton("Удалить"){_,_->Store.setLimit(this,pkg,0);render()}.show()
     }
-    private fun format(ms: Long): String = "%d мин".format((ms / 60000L))
-}
-
-private object AlertDialogBuilder {
-    fun show(a: Activity, title: String, items: Array<String>, choose: (Int) -> Unit) {
-        android.app.AlertDialog.Builder(a).setTitle(title).setItems(items) { _, which -> choose(which) }.setNegativeButton("Отмена", null).show()
+    private fun stats(){
+        add(body,"Твоя статистика",24f,white,true);add(body,"Учёт времени для приложений с установленными лимитами.",13f,muted);body.addView(gap(12))
+        val tabs=LinearLayout(this).apply{background=shape(surface,18);setPadding(dp(4),dp(4),dp(4),dp(4))}
+        listOf(7,30).forEach{d->val v=TextView(this).apply{text=if(d==7)"7 дней" else "30 дней";gravity=Gravity.CENTER;textSize=14f;setTextColor(if(period==d)white else muted);if(period==d)background=shape(Color.rgb(112,72,194),15);setPadding(dp(12),dp(10),dp(12),dp(10));setOnClickListener{period=d;render()}};tabs.addView(v,LinearLayout.LayoutParams(0,-2,1f))}
+        body.addView(tabs);body.addView(gap(12))
+        val total=Store.totalForLastDays(this,period);val summary=card();add(summary,"Всего за период",13f,muted);add(summary,fmt(total),30f,white,true);add(summary,"Среднее за день: ${fmt(total/period)}",13f,purple);body.addView(summary);body.addView(gap(12))
+        val chart=card();add(chart,"Использование по дням",17f,white,true);chart.addView(gap(10))
+        val values=(period-1 downTo 0).map{Store.totalForDate(this,java.time.LocalDate.now().minusDays(it.toLong()).toString())};val max=(values.maxOrNull()?:0L).coerceAtLeast(60000L)
+        val graph=LinearLayout(this).apply{orientation=1}
+        val bars=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL;gravity=Gravity.BOTTOM}
+        values.forEachIndexed{i,value->
+            val col=LinearLayout(this).apply{orientation=1;gravity=Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL}
+            val bar=View(this).apply{background=shape(if(i==values.lastIndex)purple else Color.rgb(91,67,151),7)}
+            val h=dp((122.0*value.toDouble()/max).toInt().coerceAtLeast(if(value>0)7 else 3))
+            col.addView(bar,LinearLayout.LayoutParams(dp(if(period==7)20 else 6),h))
+            val day=if(period==7) listOf("Пн","Вт","Ср","Чт","Пт","Сб","Вс")[java.time.LocalDate.now().minusDays((6-i).toLong()).dayOfWeek.value-1] else ""
+            col.addView(txt(day,9f,muted));bars.addView(col,LinearLayout.LayoutParams(0,dp(150),1f))
+        }
+        graph.addView(bars);chart.addView(graph);body.addView(chart);body.addView(gap(12))
+        val top=card();add(top,"Самые используемые приложения",17f,white,true)
+        val items=Store.packages(this).map{it to Store.usedForLastDays(this,it,period)}.sortedByDescending{it.second}.take(5)
+        if(items.isEmpty())add(top,"Данных пока нет.",13f,muted)
+        items.forEach{(pkg,time)->val line=LinearLayout(this).apply{gravity=Gravity.CENTER_VERTICAL;setPadding(0,dp(8),0,dp(8))};line.addView(txt(appName(pkg),14f,white),LinearLayout.LayoutParams(0,-2,1f));line.addView(txt(fmt(time),13f,purple,true));top.addView(line)}
+        body.addView(top)
     }
+    private fun settings(){
+        add(body,"Настройки",24f,white,true);add(body,"Важные параметры работы TimeGuard",13f,muted);body.addView(gap(12))
+        val service=card();add(service,"Служба защиты",17f,white,true);add(service,if(serviceEnabled())"Активна — ограничения применяются." else "Не активна — блокировка не работает.",13f,if(serviceEnabled())Color.rgb(111,222,164) else Color.rgb(255,190,93))
+        service.addView(gap(8));service.addView(button("Открыть настройки доступности"){startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))});body.addView(service);body.addView(gap(10))
+        val prefs=card();add(prefs,"Поведение приложения",17f,white,true)
+        addSwitch(prefs,"Приостановить все ограничения",Store.isPaused(this)){Store.setPaused(this,it)}
+        add(prefs,"Временно отключает блокировку, но сохраняет установленные лимиты.",12f,muted)
+        prefs.addView(gap(8));addSwitch(prefs,"Подтверждать удаление таймера",Store.confirmRemove(this)){Store.setConfirmRemove(this,it)}
+        prefs.addView(gap(8));add(prefs,"Лимиты автоматически обновляются каждый новый календарный день. История статистики сохраняется.",12f,muted)
+        body.addView(prefs);body.addView(gap(10))
+        val about=card();add(about,"О приложении",17f,white,true);add(about,"TimeGuard для Android",14f,white)
+        val ver=try{packageManager.getPackageInfo(packageName,0).versionName?:"1.0"}catch(_:Exception){"1.0"}
+        add(about,"Версия $ver",12f,muted);add(about,"Таймеры можно изменить или удалить на главной странице.",12f,muted);body.addView(about)
+    }
+    private fun addSwitch(parent:LinearLayout,title:String,checked:Boolean,change:(Boolean)->Unit){
+        val row=LinearLayout(this).apply{gravity=Gravity.CENTER_VERTICAL;setPadding(0,dp(6),0,dp(6))}
+        row.addView(txt(title,14f,white),LinearLayout.LayoutParams(0,-2,1f))
+        row.addView(Switch(this).apply{isChecked=checked;setOnCheckedChangeListener{_,v->change(v)}});parent.addView(row)
+    }
+    private fun serviceEnabled():Boolean{
+        val am=getSystemService(ACCESSIBILITY_SERVICE) as AccessibilityManager
+        return am.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK).any{it.resolveInfo.serviceInfo.packageName==packageName}
+    }
+    private fun chooseApp(){
+        val apps=packageManager.getInstalledApplications(0).filter{it.packageName!=packageName&&packageManager.getLaunchIntentForPackage(it.packageName)!=null}.sortedBy{packageManager.getApplicationLabel(it).toString().lowercase()}
+        val labels=apps.map{packageManager.getApplicationLabel(it).toString()}.toTypedArray()
+        if(apps.isNotEmpty())android.app.AlertDialog.Builder(this).setTitle("Выбери приложение").setItems(labels){_,i->editLimit(apps[i].packageName,labels[i])}.setNegativeButton("Отмена",null).show()
+    }
+    private fun editLimit(pkg:String,name:String){
+        val input=EditText(this).apply{inputType=2;hint="Например, 30";setText(if(Store.limit(this@MainActivity,pkg)>0)Store.limit(this@MainActivity,pkg).toString() else "30")}
+        android.app.AlertDialog.Builder(this).setTitle("Лимит: $name").setMessage("Сколько минут в день можно использовать приложение?").setView(input)
+            .setPositiveButton("Сохранить"){_,_->val n=input.text.toString().toIntOrNull()?:0;if(n in 1..1440)Store.setLimit(this,pkg,n) else Toast.makeText(this,"Введи число от 1 до 1440",Toast.LENGTH_SHORT).show();render()}
+            .setNegativeButton("Отмена",null).show()
+    }
+    private fun fmt(ms:Long):String{val m=(ms/60000L).coerceAtLeast(0);val h=m/60;return if(h>0)"${h} ч ${m%60} мин" else "${m} мин"}
 }

@@ -25,8 +25,12 @@ class AppWatchService : AccessibilityService() {
         override fun run() {
             val now = SystemClock.elapsedRealtime()
             tick(now)
-            currentPkg?.let { pkg ->
-                if (pkg in Store.packages(this@AppWatchService) && Store.remaining(this@AppWatchService, pkg) <= 0L) showBlock(pkg)
+            if (Store.isPaused(this@AppWatchService)) {
+                hideBlock()
+            } else {
+                currentPkg?.let { pkg ->
+                    if (pkg in Store.packages(this@AppWatchService) && Store.remaining(this@AppWatchService, pkg) <= 0L) showBlock(pkg)
+                }
             }
             handler.postDelayed(this, 500L)
         }
@@ -43,7 +47,9 @@ class AppWatchService : AccessibilityService() {
         tick(now)
         currentPkg = pkg
         lastTick = now
-        if (pkg in Store.packages(this)) {
+        if (Store.isPaused(this)) {
+            hideBlock()
+        } else if (pkg in Store.packages(this)) {
             val left = Store.remaining(this, pkg)
             if (left <= 0L) showBlock(pkg) else hideBlock()
         } else hideBlock()

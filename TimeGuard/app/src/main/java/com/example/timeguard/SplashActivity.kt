@@ -45,7 +45,9 @@ class SplashActivity : Activity() {
         }
         val slogan=TextView(this).apply {
             text="Контроль времени.\nБольше фокуса."
-            textSize=17f;gravity=Gravity.CENTER;lineSpacingMultiplier=1.15f
+            textSize=17f
+            gravity=Gravity.CENTER
+            setLineSpacing(dp(4).toFloat(),1.15f)
             setTextColor(Color.rgb(194,178,224))
             typeface=Typeface.create("sans-serif",Typeface.NORMAL)
         }

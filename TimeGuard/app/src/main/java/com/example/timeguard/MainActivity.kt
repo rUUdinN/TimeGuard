@@ -167,7 +167,7 @@ class MainActivity : Activity() {
         val search=EditText(this).apply{
             hint="Поиск приложений..."
             textSize=16f
-            singleLine=true
+            isSingleLine=true
             setTextColor(white)
             setHintTextColor(muted)
             setPadding(dp(15),dp(12),dp(15),dp(12))

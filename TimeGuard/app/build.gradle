@@ -21,6 +21,13 @@ android {
         targetCompatibility JavaVersion.VERSION_17
     }
 
+    buildTypes {
+        debug {
+            applicationIdSuffix '.preview'
+            versionNameSuffix '-preview'
+        }
+    }
+
     kotlinOptions {
         jvmTarget = '17'
     }

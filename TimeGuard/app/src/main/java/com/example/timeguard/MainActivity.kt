@@ -7,8 +7,6 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
 import android.widget.ImageView
 import android.provider.Settings
 import android.view.Gravity
@@ -32,52 +30,7 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         window.statusBarColor=bg
         window.navigationBarColor=bg
-        showSplash()
-        Handler(Looper.getMainLooper()).postDelayed({ render() }, 1700)
-    }
-    private fun showSplash() {
-        val splash=LinearLayout(this).apply {
-            orientation=LinearLayout.VERTICAL
-            gravity=Gravity.CENTER
-            setPadding(dp(28),dp(28),dp(28),dp(28))
-            background=GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                intArrayOf(Color.rgb(12,8,27),Color.rgb(25,15,51),Color.rgb(8,8,18)))
-        }
-        val mark=ImageView(this).apply {
-            setImageResource(com.example.timeguard.R.drawable.ic_timeguard_mark)
-            background=shape(Color.rgb(37,23,76),34,Color.rgb(112,78,177))
-            setPadding(dp(20),dp(20),dp(20),dp(20))
-            elevation=dp(12).toFloat()
-        }
-        splash.addView(mark,LinearLayout.LayoutParams(dp(148),dp(148)).apply{bottomMargin=dp(34)})
-        val name=TextView(this).apply {
-            text="TimeGuard"
-            textSize=36f
-            typeface=Typeface.create("sans-serif-rounded",Typeface.BOLD)
-            setTextColor(white)
-            gravity=Gravity.CENTER
-            letterSpacing=0.015f
-        }
-        splash.addView(name)
-        val version=try{packageManager.getPackageInfo(packageName,0).versionName?:"1.0"}catch(_:Exception){"1.0"}
-        splash.addView(TextView(this).apply {
-            text="VERSION  $version"
-            textSize=11f
-            typeface=Typeface.create("sans-serif-medium",Typeface.NORMAL)
-            setTextColor(purple)
-            gravity=Gravity.CENTER
-            letterSpacing=0.12f
-            setPadding(0,dp(12),0,dp(18))
-        })
-        splash.addView(TextView(this).apply {
-            text="Контроль времени.\\nБольше фокуса."
-            textSize=17f
-            typeface=Typeface.create("sans-serif-rounded",Typeface.NORMAL)
-            setTextColor(muted)
-            gravity=Gravity.CENTER
-            setLineSpacing(dp(5).toFloat(),1f)
-        })
-        setContentView(splash)
+        render()
     }
     override fun onResume() { super.onResume(); if (::body.isInitialized) render() }
     private fun dp(v:Int)=(v*resources.displayMetrics.density).toInt()
@@ -190,9 +143,120 @@ class MainActivity : Activity() {
         return am.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK).any{it.resolveInfo.serviceInfo.packageName==packageName}
     }
     private fun chooseApp(){
-        val apps=packageManager.getInstalledApplications(0).filter{it.packageName!=packageName&&packageManager.getLaunchIntentForPackage(it.packageName)!=null}.sortedBy{packageManager.getApplicationLabel(it).toString().lowercase()}
-        val labels=apps.map{packageManager.getApplicationLabel(it).toString()}.toTypedArray()
-        if(apps.isNotEmpty())android.app.AlertDialog.Builder(this).setTitle("Выбери приложение").setItems(labels){_,i->editLimit(apps[i].packageName,labels[i])}.setNegativeButton("Отмена",null).show()
+        val apps=packageManager.getInstalledApplications(0)
+            .filter{it.packageName!=packageName && packageManager.getLaunchIntentForPackage(it.packageName)!=null}
+            .sortedBy{packageManager.getApplicationLabel(it).toString().lowercase()}
+
+        val dialog=android.app.Dialog(this)
+        val panel=LinearLayout(this).apply{
+            orientation=LinearLayout.VERTICAL
+            setPadding(dp(20),dp(20),dp(20),dp(16))
+            background=GradientDrawable().apply{
+                setColor(Color.rgb(20,12,39))
+                cornerRadius=dp(26).toFloat()
+                setStroke(dp(1),Color.rgb(103,65,166))
+            }
+        }
+        panel.addView(TextView(this).apply{
+            text="Выбери приложение"
+            textSize=23f
+            typeface=appFontMedium
+            setTextColor(white)
+            setPadding(dp(2),dp(2),0,dp(14))
+        })
+        val search=EditText(this).apply{
+            hint="Поиск приложений..."
+            textSize=16f
+            singleLine=true
+            setTextColor(white)
+            setHintTextColor(muted)
+            setPadding(dp(15),dp(12),dp(15),dp(12))
+            background=shape(Color.rgb(39,25,69),22,Color.rgb(91,58,143))
+        }
+        panel.addView(search,LinearLayout.LayoutParams(-1,dp(54)))
+        panel.addView(gap(12))
+        val list=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
+        val scroll=ScrollView(this).apply{
+            isFillViewport=false
+            clipToPadding=false
+            addView(list)
+        }
+        panel.addView(scroll,LinearLayout.LayoutParams(-1,0,1f))
+        val cancel=TextView(this).apply{
+            text="Отмена"
+            textSize=16f
+            typeface=appFontMedium
+            gravity=Gravity.CENTER
+            setTextColor(purple)
+            background=shape(Color.rgb(39,25,69),22,Color.rgb(91,58,143))
+            setPadding(0,dp(14),0,dp(14))
+            setOnClickListener{dialog.dismiss()}
+        }
+        panel.addView(gap(10))
+        panel.addView(cancel,LinearLayout.LayoutParams(-1,-2))
+
+        fun fill(query:String){
+            list.removeAllViews()
+            val filtered=apps.filter{
+                packageManager.getApplicationLabel(it).toString().contains(query,true)
+            }
+            if(filtered.isEmpty()){
+                list.addView(TextView(this).apply{
+                    text="Ничего не найдено"
+                    textSize=15f
+                    gravity=Gravity.CENTER
+                    setTextColor(muted)
+                    setPadding(0,dp(28),0,dp(28))
+                })
+            }
+            filtered.forEach{app->
+                val row=LinearLayout(this).apply{
+                    gravity=Gravity.CENTER_VERTICAL
+                    setPadding(dp(8),dp(9),dp(8),dp(9))
+                    background=shape(Color.TRANSPARENT,16)
+                    isClickable=true
+                    isFocusable=true
+                }
+                val icon=ImageView(this).apply{
+                    try{setImageDrawable(packageManager.getApplicationIcon(app.packageName))}catch(_:Exception){}
+                    scaleType=ImageView.ScaleType.FIT_CENTER
+                }
+                row.addView(icon,LinearLayout.LayoutParams(dp(42),dp(42)))
+                val label=TextView(this).apply{
+                    text=packageManager.getApplicationLabel(app).toString()
+                    textSize=16f
+                    typeface=appFont
+                    setTextColor(white)
+                    setPadding(dp(14),0,0,0)
+                }
+                row.addView(label,LinearLayout.LayoutParams(0,-2,1f))
+                row.setOnClickListener{
+                    dialog.dismiss()
+                    editLimit(app.packageName,packageManager.getApplicationLabel(app).toString())
+                }
+                list.addView(row,LinearLayout.LayoutParams(-1,-2))
+            }
+        }
+        fill("")
+        search.addTextChangedListener(object:android.text.TextWatcher{
+            override fun beforeTextChanged(s:CharSequence?,start:Int,count:Int,after:Int){}
+            override fun onTextChanged(s:CharSequence?,start:Int,before:Int,count:Int){fill(s?.toString().orEmpty())}
+            override fun afterTextChanged(s:android.text.Editable?){}
+        })
+        dialog.setContentView(panel)
+        dialog.setCancelable(true)
+        dialog.window?.apply{
+            setBackgroundDrawableResource(android.R.color.transparent)
+            val width=(resources.displayMetrics.widthPixels*0.90f).toInt()
+            setLayout(width,(resources.displayMetrics.heightPixels*0.82f).toInt())
+            addFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            attributes=attributes.apply{dimAmount=0.72f}
+        }
+        dialog.show()
+        dialog.window?.setLayout(
+            (resources.displayMetrics.widthPixels*0.90f).toInt(),
+            (resources.displayMetrics.heightPixels*0.82f).toInt()
+        )
     }
     private fun editLimit(pkg:String,name:String){
         val input=EditText(this).apply{inputType=2;hint="Например, 30";setText(if(Store.limit(this@MainActivity,pkg)>0)Store.limit(this@MainActivity,pkg).toString() else "30")}

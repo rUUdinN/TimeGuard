@@ -1,12 +1,13 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
-    <application android:theme="@style/AppTheme" android:label="TimeGuard" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round" android:allowBackup="true">
-        <activity android:name=".MainActivity" android:exported="true">
+    <application android:theme="@style/AppTheme" android:label="TimeGuard" android:icon="@drawable/ic_timeguard" android:allowBackup="true">
+        <activity android:name=".SplashActivity" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <activity android:name=".MainActivity" android:exported="false" />
         <service
             android:name=".AppWatchService"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"

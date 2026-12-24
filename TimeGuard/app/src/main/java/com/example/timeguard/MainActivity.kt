@@ -331,5 +331,5 @@ class MainActivity : Activity() {
         dialog.window?.setLayout((resources.displayMetrics.widthPixels*0.90f).toInt(),-2)
         panel.alpha=0f;panel.scaleX=0.96f;panel.scaleY=0.96f;panel.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(180).start()
     }
-    private fun fmt(ms:Long):String{val m=(ms/60000L).coerceAtLeast(0);val h=m/60;return if(h>0)"${h} ч ${m%60} мин" else "${m} мин"}
+    private fun fmt(ms:Long):String{val m=(ms/60000L).coerceAtLeast(0);val h=m/60;return if(language=="en"){if(h>0)"${h} hr ${m%60} min" else "${m} min"}else{if(h>0)"${h} ч ${m%60} мин" else "${m} мин"}}
 }

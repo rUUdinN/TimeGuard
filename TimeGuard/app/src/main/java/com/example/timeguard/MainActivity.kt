@@ -7,6 +7,9 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.widget.ImageView
 import android.provider.Settings
 import android.view.Gravity
 import android.view.View
@@ -25,7 +28,57 @@ class MainActivity : Activity() {
     private var period = 7
     private lateinit var body: LinearLayout
 
-    override fun onCreate(savedInstanceState: Bundle?) { super.onCreate(savedInstanceState); window.statusBarColor=bg; window.navigationBarColor=bg; render() }
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window.statusBarColor=bg
+        window.navigationBarColor=bg
+        showSplash()
+        Handler(Looper.getMainLooper()).postDelayed({ render() }, 1700)
+    }
+    private fun showSplash() {
+        val splash=LinearLayout(this).apply {
+            orientation=LinearLayout.VERTICAL
+            gravity=Gravity.CENTER
+            setPadding(dp(28),dp(28),dp(28),dp(28))
+            background=GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                intArrayOf(Color.rgb(12,8,27),Color.rgb(25,15,51),Color.rgb(8,8,18)))
+        }
+        val mark=ImageView(this).apply {
+            setImageResource(com.example.timeguard.R.drawable.ic_timeguard_mark)
+            background=shape(Color.rgb(37,23,76),34,Color.rgb(112,78,177))
+            setPadding(dp(20),dp(20),dp(20),dp(20))
+            elevation=dp(12).toFloat()
+        }
+        splash.addView(mark,LinearLayout.LayoutParams(dp(148),dp(148)).apply{bottomMargin=dp(34)})
+        val name=TextView(this).apply {
+            text="TimeGuard"
+            textSize=36f
+            typeface=Typeface.create("sans-serif-rounded",Typeface.BOLD)
+            setTextColor(white)
+            gravity=Gravity.CENTER
+            letterSpacing=0.015f
+        }
+        splash.addView(name)
+        val version=try{packageManager.getPackageInfo(packageName,0).versionName?:"1.0"}catch(_:Exception){"1.0"}
+        splash.addView(TextView(this).apply {
+            text="VERSION  $version"
+            textSize=11f
+            typeface=Typeface.create("sans-serif-medium",Typeface.NORMAL)
+            setTextColor(purple)
+            gravity=Gravity.CENTER
+            letterSpacing=0.12f
+            setPadding(0,dp(12),0,dp(18))
+        })
+        splash.addView(TextView(this).apply {
+            text="Контроль времени.\\nБольше фокуса."
+            textSize=17f
+            typeface=Typeface.create("sans-serif-rounded",Typeface.NORMAL)
+            setTextColor(muted)
+            gravity=Gravity.CENTER
+            setLineSpacing(dp(5).toFloat(),1f)
+        })
+        setContentView(splash)
+    }
     override fun onResume() { super.onResume(); if (::body.isInitialized) render() }
     private fun dp(v:Int)=(v*resources.displayMetrics.density).toInt()
     private fun shape(c:Int,r:Int=20,stroke:Int=0)=GradientDrawable().apply { setColor(c); cornerRadius=dp(r).toFloat(); if(stroke!=0)setStroke(dp(1),stroke) }

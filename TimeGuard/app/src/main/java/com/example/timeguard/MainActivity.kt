@@ -59,7 +59,27 @@ class MainActivity : Activity() {
             "Сколько минут в день можно использовать приложение?" to "How many minutes per day can this app be used?",
             "Сохранить" to "Save","Например, 30" to "For example, 30","Язык" to "Language",
             "Выбери язык интерфейса" to "Choose interface language","Русский" to "Russian",
-            "Главная" to "Home","Статистика" to "Statistics"
+            "Главная" to "Home","Статистика" to "Statistics",
+            "● Защита включена" to "● Protection enabled",
+            "● Нужно включить службу доступности" to "● Enable Accessibility service",
+            "Учёт времени для приложений с установленными лимитами." to "Usage tracking for apps with limits.",
+            "Временно отключает блокировку, но сохраняет установленные лимиты." to "Temporarily disables blocking while keeping your limits.",
+            "Лимиты автоматически обновляются каждый новый календарный день. История статистики сохраняется." to "Limits reset every new calendar day. Usage history is preserved.",
+            "Таймеры можно изменить или удалить на главной странице." to "You can edit or remove timers on the Home screen.",
+            "Подробная история, сравнение периодов и новые инструменты контроля." to "More insights and control.",
+            "Ещё больше возможностей" to "More features",
+            "✦  СКОРО" to "✦  COMING SOON",
+            "Скоро" to "Coming soon",
+            "Использовано" to "Used",
+            " из " to " of ",
+            " мин" to " min",
+            "Среднее за день" to "Daily average",
+            "Пн" to "Mon","Вт" to "Tue","Ср" to "Wed","Чт" to "Thu","Пт" to "Fri","Сб" to "Sat","Вс" to "Sun",
+            "Удалить ограничение?" to "Remove limit?",
+            "Таймер для приложения «" to "The timer for “",
+            "» будет удалён." to "” will be removed.",
+            "Лимит: " to "Limit: ",
+            "Введи число от 1 до 1440" to "Enter a number from 1 to 1440"
         )
         return words[s] ?: s
     }
@@ -101,8 +121,8 @@ class MainActivity : Activity() {
         if(pkgs.isEmpty()){val e=card();add(e,"Пока нет ограничений",18f,white,true);add(e,"Добавь приложение и установи дневной лимит времени.",14f,muted);body.addView(e)}
         else pkgs.forEach{appCard(it)}
         body.addView(gap(15))
-        val soon=card().apply{background=shape(Color.rgb(39,29,75),20,Color.rgb(100,72,158))}
-        add(soon,"✦  СКОРО",12f,purple,true);add(soon,"Ещё больше возможностей",18f,white,true);add(soon,"Подробная история, сравнение периодов и новые инструменты контроля.",13f,muted);body.addView(soon)
+        val soon=card().apply{setPadding(dp(16),dp(11),dp(16),dp(11));background=shape(Color.rgb(30,25,52),18,Color.rgb(112,78,177))}
+        add(soon,"✦  СКОРО",11f,purple,true);add(soon,"Ещё больше возможностей",16f,white,true);add(soon,"Больше статистики и контроля.",12f,muted);body.addView(soon)
     }
     private fun section(t:String,link:String,run:()->Unit){val r=LinearLayout(this).apply{gravity=Gravity.CENTER_VERTICAL};r.addView(txt(t,20f,white,true),LinearLayout.LayoutParams(0,-2,1f));r.addView(button(link,run));body.addView(r);body.addView(gap(8))}
     private fun appName(pkg:String)=try{packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg,0)).toString()}catch(_:Exception){pkg}
@@ -111,7 +131,7 @@ class MainActivity : Activity() {
         val c=card();val row=LinearLayout(this).apply{gravity=Gravity.CENTER_VERTICAL}
         try{val im=ImageView(this).apply{setImageDrawable(packageManager.getApplicationIcon(pkg));scaleType=ImageView.ScaleType.FIT_CENTER};row.addView(im,LinearLayout.LayoutParams(dp(42),dp(42)))}catch(_:Exception){}
         val names=LinearLayout(this).apply{orientation=1;setPadding(dp(12),0,0,0)}
-        names.addView(txt(name,17f,white,true));names.addView(txt("Использовано ${fmt(used)} из ${limit} мин",12f,muted))
+        names.addView(txt(name,17f,white,true));names.addView(txt(if(language=="en") "Used ${fmt(used)} of ${limit} min" else "Использовано ${fmt(used)} из ${limit} мин",12f,muted))
         row.addView(names,LinearLayout.LayoutParams(0,-2,1f));row.addView(txt(fmt(left),13f,purple,true));c.addView(row);c.addView(gap(9))
         val pb=ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal).apply{max=(limit*60000).coerceAtLeast(1);progress=used.coerceAtMost(max.toLong()).toInt();progressTintList=android.content.res.ColorStateList.valueOf(purple);progressBackgroundTintList=android.content.res.ColorStateList.valueOf(Color.rgb(55,48,79))}
         c.addView(pb,LinearLayout.LayoutParams(-1,dp(6)));c.addView(gap(8))
@@ -122,15 +142,15 @@ class MainActivity : Activity() {
     }
     private fun removeLimit(pkg:String,name:String){
         if(!Store.confirmRemove(this)){Store.setLimit(this,pkg,0);render();return}
-        android.app.AlertDialog.Builder(this).setTitle("Удалить ограничение?").setMessage("Таймер для приложения «$name» будет удалён.")
-            .setNegativeButton("Отмена",null).setPositiveButton("Удалить"){_,_->Store.setLimit(this,pkg,0);render()}.show()
+        android.app.AlertDialog.Builder(this).setTitle(tr("Удалить ограничение?")).setMessage(tr("Таймер для приложения «")+name+tr("» будет удалён."))
+            .setNegativeButton(tr("Отмена"),null).setPositiveButton(tr("Убрать")){_,_->Store.setLimit(this,pkg,0);render()}.show()
     }
     private fun stats(){
         add(body,"Твоя статистика",24f,white,true);add(body,"Учёт времени для приложений с установленными лимитами.",13f,muted);body.addView(gap(12))
         val tabs=LinearLayout(this).apply{background=shape(surface,18);setPadding(dp(4),dp(4),dp(4),dp(4))}
         listOf(7,30).forEach{d->val v=TextView(this).apply{text=if(d==7)"7 дней" else "30 дней";gravity=Gravity.CENTER;textSize=14f;setTextColor(if(period==d)white else muted);if(period==d)background=shape(Color.rgb(112,72,194),15);setPadding(dp(12),dp(10),dp(12),dp(10));setOnClickListener{period=d;render()}};tabs.addView(v,LinearLayout.LayoutParams(0,-2,1f))}
         body.addView(tabs);body.addView(gap(12))
-        val total=Store.totalForLastDays(this,period);val summary=card();add(summary,"Всего за период",13f,muted);add(summary,fmt(total),30f,white,true);add(summary,"Среднее за день: ${fmt(total/period)}",13f,purple);body.addView(summary);body.addView(gap(12))
+        val total=Store.totalForLastDays(this,period);val summary=card();add(summary,"Всего за период",13f,muted);add(summary,fmt(total),30f,white,true);add(summary,if(language=="en") "Daily average: ${fmt(total/period)}" else "Среднее за день: ${fmt(total/period)}",13f,purple);body.addView(summary);body.addView(gap(12))
         val chart=card();add(chart,"Использование по дням",17f,white,true);chart.addView(gap(10))
         val values=(period-1 downTo 0).map{Store.totalForDate(this,java.time.LocalDate.now().minusDays(it.toLong()).toString())};val max=(values.maxOrNull()?:0L).coerceAtLeast(60000L)
         val graph=LinearLayout(this).apply{orientation=1}
@@ -140,7 +160,7 @@ class MainActivity : Activity() {
             val bar=View(this).apply{background=shape(if(i==values.lastIndex)purple else Color.rgb(91,67,151),7)}
             val h=dp((122.0*value.toDouble()/max).toInt().coerceAtLeast(if(value>0)7 else 3))
             col.addView(bar,LinearLayout.LayoutParams(dp(if(period==7)20 else 6),h))
-            val day=if(period==7) listOf("Пн","Вт","Ср","Чт","Пт","Сб","Вс")[java.time.LocalDate.now().minusDays((6-i).toLong()).dayOfWeek.value-1] else ""
+            val day=if(period==7) listOf(if(language=="en") "Mon" else "Пн",if(language=="en") "Tue" else "Вт",if(language=="en") "Wed" else "Ср",if(language=="en") "Thu" else "Чт",if(language=="en") "Fri" else "Пт",if(language=="en") "Sat" else "Сб",if(language=="en") "Sun" else "Вс")[java.time.LocalDate.now().minusDays((6-i).toLong()).dayOfWeek.value-1] else ""
             col.addView(txt(day,9f,muted));bars.addView(col,LinearLayout.LayoutParams(0,dp(150),1f))
         }
         graph.addView(bars);chart.addView(graph);body.addView(chart);body.addView(gap(12))
@@ -167,7 +187,7 @@ class MainActivity : Activity() {
         body.addView(prefs);body.addView(gap(10))
         val about=card();add(about,"О приложении",17f,white,true);add(about,"TimeGuard для Android",14f,white)
         val ver=try{packageManager.getPackageInfo(packageName,0).versionName?:"1.0"}catch(_:Exception){"1.0"}
-        add(about,"Версия $ver",12f,muted);add(about,"Таймеры можно изменить или удалить на главной странице.",12f,muted);body.addView(about)
+        add(about,if(language=="en") "Version $ver" else "Версия $ver",12f,muted);add(about,"Таймеры можно изменить или удалить на главной странице.",12f,muted);body.addView(about)
     }
     private fun setLanguage(value:String){if(language==value)return;language=value;Store.setLanguage(this,value);render()}
     private fun addSwitch(parent:LinearLayout,title:String,checked:Boolean,change:(Boolean)->Unit){
@@ -195,14 +215,14 @@ class MainActivity : Activity() {
             }
         }
         panel.addView(TextView(this).apply{
-            text="Выбери приложение"
+            text=tr("Выбери приложение")
             textSize=23f
             typeface=appFontMedium
             setTextColor(white)
             setPadding(dp(2),dp(2),0,dp(14))
         })
         val search=EditText(this).apply{
-            hint="Поиск приложений..."
+            hint=tr("Поиск приложений...")
             textSize=16f
             isSingleLine=true
             setTextColor(white)
@@ -220,7 +240,7 @@ class MainActivity : Activity() {
         }
         panel.addView(scroll,LinearLayout.LayoutParams(-1,0,1f))
         val cancel=TextView(this).apply{
-            text="Отмена"
+            text=tr("Отмена")
             textSize=16f
             typeface=appFontMedium
             gravity=Gravity.CENTER
@@ -239,7 +259,7 @@ class MainActivity : Activity() {
             }
             if(filtered.isEmpty()){
                 list.addView(TextView(this).apply{
-                    text="Ничего не найдено"
+                    text=tr("Ничего не найдено")
                     textSize=15f
                     gravity=Gravity.CENTER
                     setTextColor(muted)

@@ -38,6 +38,9 @@ object Store {
     fun usedForLastDays(c: Context, pkg: String, days: Int): Long =
         (0 until days).sumOf { usedOn(c, pkg, LocalDate.now().minusDays(it.toLong()).toString()) }
 
+    fun language(c: Context): String = p(c).getString("language", "ru") ?: "ru"
+    fun setLanguage(c: Context, value: String) { p(c).edit().putString("language", value).apply() }
+
     fun isPaused(c: Context): Boolean = p(c).getBoolean("paused", false)
     fun setPaused(c: Context, value: Boolean) { p(c).edit().putBoolean("paused", value).apply() }
     fun confirmRemove(c: Context): Boolean = p(c).getBoolean("confirm_remove", true)
